@@ -240,6 +240,12 @@ public sealed class CompaniesService
     public async Task<CompanyList> SearchAsync(CompanySearchParams parameters, CancellationToken cancellationToken = default)
     {
         Requests.NotNull(parameters, "parameters");
+        // The server trims q: empty or only whitespace is "neither q nor ids", a 400 that costs a credit.
+        if (string.IsNullOrWhiteSpace(parameters.Q))
+        {
+            throw new FinlightValidationException("q must not be empty", "q");
+        }
+
         var query = new List<KeyValuePair<string, string>> { new("q", Requests.RequireText(parameters.Q, "q", 200)) };
         if (parameters.Mic is not null)
         {

@@ -229,6 +229,8 @@ public sealed class RestRulesTests
             ("link", () => articles.GetByLinkAsync(string.Empty)),
             ("id", () => articles.GetAsync(string.Empty)),
             ("q", () => companies.SearchAsync(new CompanySearchParams { Q = new string('x', 201) })),
+            ("q", () => companies.SearchAsync(new CompanySearchParams { Q = string.Empty })),
+            ("q", () => companies.SearchAsync(new CompanySearchParams { Q = " \t\n" })), // the server trims q
             ("mic", () => companies.SearchAsync(new CompanySearchParams { Q = "X", Mic = new string('x', 33) })),
             ("ids", () => companies.GetManyAsync([])),
             ("ids", () => companies.GetManyAsync(Enumerable.Range(1, 11).Select(i => (long)i))),
