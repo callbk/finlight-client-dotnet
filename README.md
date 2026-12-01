@@ -1,5 +1,9 @@
 # finlight .NET Client
 
+> **1.x speaks finlight API v2.** The current major, 2.x, speaks API v3 only. See the
+> [current README](https://github.com/callbk/finlight-client-dotnet#readme) and the
+> [migration guide](https://docs.finlight.me/migration/v2-to-v3).
+
 Official .NET client for the [finlight.me](https://finlight.me) financial news API.
 Full API documentation: [docs.finlight.me](https://docs.finlight.me)
 
@@ -14,8 +18,10 @@ Full API documentation: [docs.finlight.me](https://docs.finlight.me)
 ## Installation
 
 ```bash
-dotnet add package Finlight.Client
+dotnet add package Finlight.Client --version "[1.0.1,2.0.0)"
 ```
+
+Without the version range, `dotnet add package` installs 2.x, which speaks API v3 only.
 
 Requires .NET 8 or later.
 
@@ -126,6 +132,7 @@ await foreach (var article in client.RawWebSocket.StreamAsync(new GetRawArticles
 ### Custom WebSocket options
 
 ```csharp
+using Finlight;
 using Finlight.WebSockets;
 
 var ws = new ArticleWebSocketClient(
