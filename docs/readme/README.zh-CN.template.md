@@ -213,6 +213,8 @@ Polly 重试，也不要设置很短的 `HttpClient.Timeout`：SDK 自己会重�
 
 {{CODE9}}
 
+{{CODE10}}
+
 ## 数据说明
 
 - 旧文章的 `PublishedAt` 可能是 `"1970-01-01T00:00:00.000Z"`。按原样传递。
@@ -238,7 +240,7 @@ Polly 重试，也不要设置很短的 `HttpClient.Timeout`：SDK 自己会重�
 
 ## 开发
 
-{{CODE10}}
+{{CODE11}}
 
 `conformance/` 是契约工具包的副本，带有 `CONTRACT_VERSION` 和 sha256 `MANIFEST`；`CONFORMANCE.md` 将每个用例映射到
 其测试。`examples/` 中的示例由测试构建并运行。实时测试只针对 dev，需要 `FINLIGHT_API_KEY`、`FINLIGHT_BASE_URL` 和

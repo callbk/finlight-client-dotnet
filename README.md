@@ -325,6 +325,10 @@ it is silent (`NullLogger`). Warnings cover skipped entries, reconnects and quot
 webhook secret, signatures and full bodies never appear in logs, exception messages or `ToString()`. The
 SDK never writes to the console, never changes global logging settings and installs no global handlers.
 
+```bash
+dotnet add package Microsoft.Extensions.Logging.Console --version 8.0.1
+```
+
 ```csharp
 using var loggerFactory = LoggerFactory.Create(b => b.AddConsole().AddFilter("Finlight", LogLevel.Information));
 using var client = new FinlightClient(new FinlightConfig { ApiKey = key, LoggerFactory = loggerFactory });

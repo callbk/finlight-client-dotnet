@@ -307,6 +307,10 @@ Polly 重试，也不要设置很短的 `HttpClient.Timeout`：SDK 自己会重�
 警告涵盖跳过的条目、重连和配额等待。API 密钥、Webhook 密钥、签名和完整请求体从不出现在日志、异常消息或
 `ToString()` 中。SDK 从不写入控制台，从不更改全局日志设置，也不安装全局处理程序。
 
+```bash
+dotnet add package Microsoft.Extensions.Logging.Console --version 8.0.1
+```
+
 ```csharp
 using var loggerFactory = LoggerFactory.Create(b => b.AddConsole().AddFilter("Finlight", LogLevel.Information));
 using var client = new FinlightClient(new FinlightConfig { ApiKey = key, LoggerFactory = loggerFactory });

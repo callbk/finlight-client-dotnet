@@ -225,6 +225,8 @@ finlight はすべての Webhook に署名します。何かを解析する前�
 
 {{CODE9}}
 
+{{CODE10}}
+
 ## データに関する注意
 
 - 古い記事の `PublishedAt` は `"1970-01-01T00:00:00.000Z"` のことがあります。送信されたまま届きます。
@@ -251,7 +253,7 @@ Webhook を v3 に切り替える 4 つの手順：
 
 ## 開発
 
-{{CODE10}}
+{{CODE11}}
 
 `conformance/` は契約キットのコピーで、`CONTRACT_VERSION` と sha256 の `MANIFEST` を含みます。`CONFORMANCE.md` は
 キットの各ケースをテストに対応付けます。`examples/` のサンプルはテストでビルドされ実行されます。ライブテストは dev に

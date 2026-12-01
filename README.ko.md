@@ -318,6 +318,10 @@ using var client = new FinlightClient(new FinlightConfig
 본문은 로그, 예외 메시지, `ToString()`에 나타나지 않습니다. SDK는 콘솔에 쓰지 않고, 전역 로그 설정을 바꾸지 않으며,
 전역 핸들러도 설치하지 않습니다.
 
+```bash
+dotnet add package Microsoft.Extensions.Logging.Console --version 8.0.1
+```
+
 ```csharp
 using var loggerFactory = LoggerFactory.Create(b => b.AddConsole().AddFilter("Finlight", LogLevel.Information));
 using var client = new FinlightClient(new FinlightConfig { ApiKey = key, LoggerFactory = loggerFactory });

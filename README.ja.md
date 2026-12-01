@@ -319,6 +319,10 @@ using var client = new FinlightClient(new FinlightConfig
 ボディ全体がログ、例外メッセージ、`ToString()` に出ることはありません。SDK はコンソールに書かず、グローバルなログ設定を
 変えず、グローバルなハンドラーも登録しません。
 
+```bash
+dotnet add package Microsoft.Extensions.Logging.Console --version 8.0.1
+```
+
 ```csharp
 using var loggerFactory = LoggerFactory.Create(b => b.AddConsole().AddFilter("Finlight", LogLevel.Information));
 using var client = new FinlightClient(new FinlightConfig { ApiKey = key, LoggerFactory = loggerFactory });
