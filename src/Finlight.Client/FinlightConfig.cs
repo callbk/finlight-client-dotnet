@@ -82,8 +82,14 @@ public sealed record FinlightConfig
     /// <summary><c>SEARCH_FAILED</c> in a row before one goes to <see cref="StreamOptions.OnError"/>. Default 5.</summary>
     public int SearchFailedThreshold { get; init; } = 5;
 
-    /// <summary>Stream items remembered to drop duplicates. Default 1000.</summary>
-    public int DedupeCacheSize { get; init; } = 1000;
+    /// <summary>The largest <see cref="DedupeCacheSize"/>; a larger value is lowered to this one (the client logs a warning).</summary>
+    public const int MaxDedupeCacheSize = 10_000;
+
+    /// <summary>
+    /// How many <c>eventId</c>s each stream remembers to drop replays (after a reconnect, a rotation or a re-sent initial
+    /// push). Per stream, oldest forgotten first. Default and maximum <see cref="MaxDedupeCacheSize"/>; 0 turns dedupe off.
+    /// </summary>
+    public int DedupeCacheSize { get; init; } = MaxDedupeCacheSize;
 
     /// <summary>Largest incoming stream message. Default 32 MiB (at least 16 MiB).</summary>
     public long MaxMessageBytes { get; init; } = 32L * 1024 * 1024;

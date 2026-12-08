@@ -68,6 +68,11 @@ public sealed class FinlightClient : IDisposable
 
         _config = config;
         _log = (config.LoggerFactory ?? NullLoggerFactory.Instance).CreateLogger("Finlight");
+        if (config.DedupeCacheSize > FinlightConfig.MaxDedupeCacheSize)
+        {
+            _log.LogWarning("dedupeCacheSize {Size} is above the maximum; using {Max}", config.DedupeCacheSize, FinlightConfig.MaxDedupeCacheSize);
+        }
+
         _http = new HttpTransport(config, _log);
         _ws = new WsConnector(config.HttpClient);
         Articles = new ArticlesService(_http);

@@ -6,7 +6,7 @@ using Finlight.Tests.Support;
 
 namespace Finlight.Tests.Conformance;
 
-/// <summary>S-01 to S-29 (WebSocket sessions) and R-13, R-14 (subscribe frames) against an in-process server.</summary>
+/// <summary>S-01 to S-34 (WebSocket sessions) and R-13, R-14 (subscribe frames) against an in-process server.</summary>
 public sealed class SessionTests
 {
     private static readonly Dictionary<string, string> Files = new()
@@ -39,6 +39,11 @@ public sealed class SessionTests
         ["S-27"] = "preempted-quota-exceeded-no-reconnect.json",
         ["S-28"] = "dial-quota-exceeded-no-reconnect.json",
         ["S-29"] = "validation-failed-source-type.json",
+        ["S-30"] = "validation-failed-renamed-field.json",
+        ["S-31"] = "validation-failed-unknown-field.json",
+        ["S-32"] = "validation-failed-bad-query.json",
+        ["S-33"] = "rotation-replay-dropped.json",
+        ["S-34"] = "updates-same-payload.json",
     };
 
     public static TheoryData<string> Cases => [.. Files.Keys.Append("S-02").Append("R-13").Append("R-14").Order()];
@@ -67,6 +72,8 @@ public sealed class SessionTests
         {
             "S-07" => new SessionRunner(ws, fixture, "includeContent"),
             "S-08" => new SessionRunner(ws, fixture, "include"),
+            "S-30" => new SessionRunner(ws, fixture, "language"),
+            "S-31" => new SessionRunner(ws, fixture, "limit"),
             _ => new SessionRunner(ws, fixture),
         };
 
@@ -74,6 +81,12 @@ public sealed class SessionTests
         {
             // Raw knows no include: the parameter type has none, so it cannot be sent.
             Assert.Null(typeof(RawStreamParams).GetProperty("Include"));
+        }
+
+        if (id is "S-30" or "S-31")
+        {
+            // The typed parameters have no such property, so the SDK can never send the key; the server's answer is still terminal.
+            Assert.Null(typeof(StreamParams).GetProperty(id == "S-30" ? "Language" : "Limit"));
         }
 
         await runner.RunAsync(After(id));
@@ -105,6 +118,9 @@ public sealed class SessionTests
         }
         ,
         "S-18" => RotationAfterAsync,
+        "S-30" => r => TerminalIssue(r, "language", "renamed to languages"),
+        "S-31" => r => TerminalIssue(r, "limit", "not available on a stream"),
+        "S-32" => r => TerminalIssue(r, "badQuery", "Unexpected end of input"),
         "S-29" => r =>
         {
             // SourceType is an open vocabulary: the SDK sends an unknown value and the server rejects it.
@@ -118,6 +134,17 @@ public sealed class SessionTests
         ,
         _ => null,
     };
+
+    private static Task TerminalIssue(SessionRunner runner, string field, string issue)
+    {
+        var error = Assert.IsType<ValidationFailedException>(runner.Probe.Terminal);
+        Assert.Empty(runner.Probe.Reconnects);
+        var detail = Assert.Single(error.Errors);
+        Assert.Equal(field, detail.Field);
+        Assert.Equal(issue, detail.Issue);
+        Assert.Equal(new Dictionary<string, string> { [field] = issue }, detail.Constraints);
+        return Task.CompletedTask;
+    }
 
     /// <summary>S-18: the new connection is admitted, the old one closes with 1000, the replayed push is dropped.</summary>
     private static async Task RotationAfterAsync(SessionRunner runner)

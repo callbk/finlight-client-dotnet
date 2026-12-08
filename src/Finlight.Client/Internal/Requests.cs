@@ -17,12 +17,7 @@ internal static class Requests
     {
         NotNull(p, "parameters");
         var body = new JsonObject();
-        AddString(body, "query", p.Query);
-        AddList(body, "sources", p.Sources);
-        AddList(body, "optInSources", p.OptInSources);
-        AddList(body, "excludeSources", p.ExcludeSources);
-        AddList(body, "sourceTypes", p.SourceTypes?.Select(r => r.Value).ToList());
-        AddList(body, "excludeSourceTypes", p.ExcludeSourceTypes?.Select(r => r.Value).ToList());
+        FilterWriter.Write(body, p);
         if (p.From is { } from)
         {
             body["from"] = from.Format("from");
@@ -33,37 +28,6 @@ internal static class Requests
             body["to"] = to.Format("to");
         }
 
-        if (p.Languages is not null && p.Languages.Count == 0)
-        {
-            throw new FinlightValidationException("languages must not be empty (leave it unset for the server default)", "languages");
-        }
-
-        AddList(body, "languages", p.Languages);
-        AddList(body, "tickers", p.Tickers);
-        AddList(body, "countries", p.Countries);
-        AddList(body, "categories", p.Categories);
-        if (p.HasContent is { } hasContent)
-        {
-            body["hasContent"] = hasContent;
-        }
-
-        AddList(body, "roles", p.Roles?.Select(r => r.Value).ToList());
-        if (p.MinRelevance is { } minRelevance)
-        {
-            if (double.IsNaN(minRelevance) || minRelevance < 0 || minRelevance > 1)
-            {
-                throw new FinlightValidationException("minRelevance must be between 0 and 1", "minRelevance");
-            }
-
-            body["minRelevance"] = minRelevance;
-        }
-
-        AddList(body, "eventTypes", p.EventTypes?.Select(r => r.Value).ToList());
-        AddList(body, "eventDirections", p.EventDirections?.Select(r => r.Value).ToList());
-        AddString(body, "minImportance", p.MinImportance?.Value);
-        AddList(body, "sectors", p.Sectors);
-        AddList(body, "companyCountries", p.CompanyCountries);
-        AddList(body, "exchanges", p.Exchanges);
         AddString(body, "orderBy", p.OrderBy?.Value);
         AddString(body, "order", p.Order?.Value);
         if (p.Limit is { } limit)
@@ -86,18 +50,9 @@ internal static class Requests
         NotNull(p, "parameters");
         var frame = new JsonObject { ["payloadVersion"] = FinlightClient.PayloadVersion };
         AddInclude(frame, p.Include);
-        AddString(frame, "query", p.Query);
-        AddList(frame, "sources", p.Sources);
-        AddList(frame, "excludeSources", p.ExcludeSources);
-        AddList(frame, "optInSources", p.OptInSources);
-        AddList(frame, "sourceTypes", p.SourceTypes?.Select(r => r.Value).ToList());
-        AddList(frame, "excludeSourceTypes", p.ExcludeSourceTypes?.Select(r => r.Value).ToList());
-        AddString(frame, "language", p.Language);
-        AddList(frame, "tickers", p.Tickers);
-        AddList(frame, "countries", p.Countries);
-        AddList(frame, "categories", p.Categories);
-        AddBool(frame, "excludeEmptyContent", p.ExcludeEmptyContent);
+        FilterWriter.Write(frame, p);
         AddBool(frame, "includeUpdates", p.IncludeUpdates);
+        AddNonce(frame, p.ClientNonce);
         return frame;
     }
 
@@ -105,13 +60,9 @@ internal static class Requests
     {
         NotNull(p, "parameters");
         var frame = new JsonObject { ["payloadVersion"] = FinlightClient.PayloadVersion };
-        AddString(frame, "query", p.Query);
-        AddList(frame, "sources", p.Sources);
-        AddList(frame, "excludeSources", p.ExcludeSources);
-        AddList(frame, "sourceTypes", p.SourceTypes?.Select(r => r.Value).ToList());
-        AddList(frame, "excludeSourceTypes", p.ExcludeSourceTypes?.Select(r => r.Value).ToList());
-        AddString(frame, "language", p.Language);
+        FilterWriter.Write(frame, p);
         AddBool(frame, "includeUpdates", p.IncludeUpdates);
+        AddNonce(frame, p.ClientNonce);
         return frame;
     }
 
@@ -204,6 +155,21 @@ internal static class Requests
         }
     }
 
+    private static void AddNonce(JsonObject target, string? nonce)
+    {
+        if (nonce is null)
+        {
+            return;
+        }
+
+        if (nonce.Length == 0)
+        {
+            throw new FinlightValidationException("clientNonce must not be empty (leave it unset and the SDK makes one)", "clientNonce");
+        }
+
+        target["clientNonce"] = nonce;
+    }
+
     private static void AddInclude(JsonObject target, IReadOnlyList<IncludeBlock>? include)
     {
         if (include is null || include.Count == 0)
@@ -215,7 +181,7 @@ internal static class Requests
         AddList(target, "include", include.Select(i => i.Value).ToList());
     }
 
-    private static void AddString(JsonObject target, string key, string? value)
+    internal static void AddString(JsonObject target, string key, string? value)
     {
         if (value is not null)
         {
@@ -223,7 +189,7 @@ internal static class Requests
         }
     }
 
-    private static void AddBool(JsonObject target, string key, bool? value)
+    internal static void AddBool(JsonObject target, string key, bool? value)
     {
         if (value is { } flag)
         {
@@ -231,7 +197,7 @@ internal static class Requests
         }
     }
 
-    private static void AddList(JsonObject target, string key, IReadOnlyList<string>? values)
+    internal static void AddList(JsonObject target, string key, IReadOnlyList<string>? values)
     {
         if (values is null)
         {

@@ -51,8 +51,7 @@ internal sealed class StreamCore
     private readonly Channel<Signal> _signals = Channel.CreateUnbounded<Signal>(new UnboundedChannelOptions { SingleReader = true });
     private readonly HashSet<Conn> _conns = [];
     private readonly HashSet<ITimer> _timers = [];
-    private readonly Queue<string> _dedupeOrder = new();
-    private readonly HashSet<string> _dedupe = [];
+    private readonly EventIdCache _dedupe;
     private readonly object _startLock = new();
     private readonly Action<StreamCore>? _onEnded;
 
@@ -72,6 +71,7 @@ internal sealed class StreamCore
     public StreamCore(FinlightConfig cfg, ILogger log, WsConnector connector, bool raw, JsonObject subscribe, StreamOptions options, Action<StreamCore>? onEnded = null)
     {
         _onEnded = onEnded;
+        _dedupe = new EventIdCache(cfg.DedupeCacheSize);
         _cfg = cfg;
         _log = log;
         _time = cfg.TimeProvider;
@@ -386,7 +386,11 @@ internal sealed class StreamCore
         conn.Opened = true;
         // The frame is the checked, fixed-key subscribe plus this SDK's clientNonce.
         var frame = (JsonObject)_subscribe.DeepClone();
-        frame["clientNonce"] = _cfg.NonceFactory?.Invoke() ?? "c-" + Guid.NewGuid().ToString("N");
+        if (!frame.ContainsKey("clientNonce"))
+        {
+            frame["clientNonce"] = _cfg.NonceFactory?.Invoke() ?? "c-" + Guid.NewGuid().ToString("N");
+        }
+
         await SendAsync(conn, frame.ToJsonString(FinlightJson.Options)).ConfigureAwait(false);
         conn.Ping = CreateTimer(() => Post(new PingDue(conn)), _cfg.PingInterval, _cfg.PingInterval);
         conn.Watchdog = CreateTimer(() => Post(new WatchdogFired(conn)), _cfg.WatchdogTimeout, Timeout.InfiniteTimeSpan);
@@ -747,7 +751,6 @@ internal sealed class StreamCore
         _current = null;
         _rotatingFrom = null;
         _dedupe.Clear();
-        _dedupeOrder.Clear();
         _out.Writer.TryComplete();
         _onEnded?.Invoke(this);
     }
@@ -896,20 +899,12 @@ internal sealed class StreamCore
             return;
         }
 
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(frame.Data.GetRawText())));
-        var key = $"{frame.Event}\n{article.Id}\n{hash}";
-        if (_dedupe.Contains(key))
+        // A frame without an eventId goes through (fail-soft); a replay is dropped before it can touch LastSeenAt.
+        if (frame.EventId is { } eventId && !_dedupe.Add(eventId))
         {
             _log.LogDebug("stream: dropped a duplicate {Event} for {Id}", frame.Event, article.Id);
-            Hooks.OnDuplicate?.Invoke(article.Id);
+            Hooks.OnDuplicate?.Invoke(eventId);
             return;
-        }
-
-        _dedupe.Add(key);
-        _dedupeOrder.Enqueue(key);
-        while (_dedupeOrder.Count > Math.Max(1, _cfg.DedupeCacheSize))
-        {
-            _dedupe.Remove(_dedupeOrder.Dequeue());
         }
 
         var seen = _raw ? article.FirstSeenAt : article.AvailableAt ?? article.FirstSeenAt;
@@ -919,7 +914,13 @@ internal sealed class StreamCore
             LastSeenAt = seen;
         }
 
-        _out.Writer.TryWrite(new StreamEvent(frame.Kind, new StreamEventName(frame.Event!), article, text));
+        _out.Writer.TryWrite(new StreamEvent(frame.Kind, new StreamEventName(frame.Event!), article, text)
+        {
+            EventId = frame.EventId,
+            OccurredAt = frame.OccurredAt,
+            PayloadVersion = frame.PayloadVersion,
+            ChangedFields = frame.ChangedFields,
+        });
     }
 
     private static FinlightApiException StreamError(DecodedFrame frame)
@@ -949,7 +950,7 @@ internal sealed class StreamCore
                 issues.Add(new FieldIssue
                 {
                     Field = ErrorParser.Str(detail, "field"),
-                    Issue = constraints.Count > 0 ? string.Join("; ", constraints.Values) : null,
+                    Issue = ErrorParser.Str(detail, "issue") ?? (constraints.Count > 0 ? string.Join(", ", constraints.Values) : null),
                     AllowedValues = ErrorParser.AllowedValues(detail),
                     Constraints = constraints,
                 });

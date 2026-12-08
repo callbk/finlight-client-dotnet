@@ -6,6 +6,8 @@
 
 > **Breaking release.** 2.0.0 は finlight API v3 のみに対応します。1.x 向けのコードはそのままではコンパイルできません。
 > 1.x（API v2）を使い続ける場合は `Version="[1.0.0,2.0.0)"` に固定してください。[1.x からの移行](#1x-からの移行) を参照してください。
+>
+> **2.1.0:** ストリームは検索と同じフィルターを受け付けます。`StreamParams` と `RawStreamParams` では `Language` が `Languages`（リスト）に、`StreamParams` では `ExcludeEmptyContent` が `HasContent` に変わりました。それ以外は追加のみです。[CHANGELOG](CHANGELOG.md) を参照してください。
 
 [finlight](https://finlight.me) ニュース API の .NET クライアントです。REST で金融ニュース、企業、ソースを検索・参照し、
 WebSocket で記事をリアルタイムに受信し、Webhook を検証できます。
@@ -104,6 +106,9 @@ API のキー 1 つに対応します（`OrderBy` は `orderBy`）。設定し�
   フック内の例外はログに出るだけで、ストリームを止めません。
 - ストリームは 25 秒ごとに ping を送り、60 秒 pong がなければ再接続し、115 分後に新しい接続を開きます。
   再接続のたびに同じ subscribe を送り、重複を捨てます。
+- `StreamParams` は `SearchParams` と同じ 19 個のフィルターを同じ名前と型で受け付け、さらに `Include`、`IncludeUpdates`、`ClientNonce` があります。`RawStreamParams` は `Query`、`Sources`、`ExcludeSources`、`SourceTypes`、`ExcludeSourceTypes`、`Languages`（と `IncludeUpdates`、`ClientNonce`）だけです。
+- ストリームの各項目はフレームのメタデータ `item.EventId`、`item.OccurredAt`、`item.PayloadVersion`、`item.ChangedFields` を持ちます。フレームにない値は `null` です。
+- 重複排除は `EventId` で行われます。各ストリームは直近の `DedupeCacheSize` 個の id を覚え（既定かつ上限 10,000、古いものから削除、`0` で無効）、再接続やローテーションで再送された項目を捨てます。キャッシュはストリームごとで共有されず、`EventId` のないフレームはそのまま配信されます。
 - バックフィルはしません。`ReconnectInfo.LastSeenAt` は最後に見た `availableAt`（raw では `firstSeenAt`）で、まだ何も
   届いていないときは null です。`if (info.LastSeenAt is { } since)` と
   `SearchAllAsync(new SearchParams { From = since, OrderBy = OrderBy.AvailableAt })`
@@ -202,7 +207,7 @@ finlight はすべての Webhook に署名します。何かを解析する前�
 | `QuotaReconnect` | `true` | 終了せずに月間 WebSocket クォータを待つ |
 | `QuotaReconnectInterval` | 1 時間 | クォータの試行間隔 |
 | `SearchFailedThreshold` | 5 | `OnError` に渡すまでの連続 `SEARCH_FAILED` 回数 |
-| `DedupeCacheSize` | 1000 | ストリームごとに覚えておく配信数 |
+| `DedupeCacheSize` | 10000 | ストリームごとに覚えておく `EventId` の数。これより大きい値は 10000 に下げられ（警告を記録）、0 で重複排除を無効にします |
 | `MaxMessageBytes` | 32 MiB | ストリームメッセージのサイズ上限（最低 16 MiB） |
 | `ConnectTimeout` | 30 秒 | WebSocket ハンドシェイク |
 | `LoggerFactory` | なし（無出力） | 独自の `ILoggerFactory` |

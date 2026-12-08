@@ -6,6 +6,8 @@
 
 > **Breaking release.** 2.0.0 版只支持 finlight API v3。为 1.x 编写的代码无法直接编译。
 > 如需继续使用 1.x（API v2），请固定 `Version="[1.0.0,2.0.0)"`。参见 [从 1.x 迁移](#从-1x-迁移)。
+>
+> **2.1.0：** 流与搜索使用相同的过滤器。在 `StreamParams` 和 `RawStreamParams` 上，`Language` 改为 `Languages`（列表）；在 `StreamParams` 上，`ExcludeEmptyContent` 改为 `HasContent`。其余均为新增。参见 [CHANGELOG](CHANGELOG.md)。
 
 [finlight](https://finlight.me) 新闻 API 的 .NET 客户端：通过 REST 搜索和查询金融新闻、公司和来源，
 通过 WebSocket 实时接收文章，并验证 Webhook。
@@ -28,7 +30,7 @@ Go 模块 `/v2`、.NET 2.x、Java 1.x、Ruby 1.x、Rust 0.2。
 ## 安装
 
 ```bash
-dotnet add package Finlight.Client --version "[2.0.0,3.0.0)"
+dotnet add package Finlight.Client --version "[2.1.0,3.0.0)"
 ```
 
 ## 快速开始
@@ -140,7 +142,7 @@ var sources = await client.Sources.ListAsync();
 
 ```csharp
 await using var stream = client.StreamAsync(
-    new StreamParams { Query = "ticker:NVDA", Language = "en", Include = [IncludeBlock.Companies, IncludeBlock.Events], IncludeUpdates = true },
+    new StreamParams { Query = "ticker:NVDA", Languages = ["en"], Include = [IncludeBlock.Companies, IncludeBlock.Events], IncludeUpdates = true },
     new StreamOptions { OnReconnect = info => Console.WriteLine($"reconnected {info.Reason} {info.LastSeenAt}") },
     cancellationToken);
 
@@ -159,6 +161,9 @@ await foreach (var item in stream)
   不会结束流的问题的 `OnError(FinlightException)`，以及 `OnQuotaWait(QuotaWaitInfo)`。钩子中抛出的异常会被记录，
   不会停止流。
 - 流每 25 秒发送 ping，60 秒内没有 pong 就重新连接，115 分钟后打开新连接。每次重连后发送相同的订阅并丢弃重复项。
+- `StreamParams` 接受与 `SearchParams` 相同的 19 个过滤器（名称和类型一致），另有 `Include`、`IncludeUpdates` 和 `ClientNonce`。`RawStreamParams` 只接受 `Query`、`Sources`、`ExcludeSources`、`SourceTypes`、`ExcludeSourceTypes` 和 `Languages`（外加 `IncludeUpdates` 与 `ClientNonce`）。
+- 每个流条目带有帧元数据：`item.EventId`、`item.OccurredAt`、`item.PayloadVersion` 和 `item.ChangedFields`；帧中没有的值为 `null`。
+- 去重基于 `EventId`：每个流记住最近的 `DedupeCacheSize` 个 id（默认且最大 10,000，先进先出，`0` 关闭），重连或轮换后重放的帧会被丢弃。缓存与流同寿命，不会在流之间共享；没有 `EventId` 的帧照常交付。
 - 它从不补数据。`ReconnectInfo.LastSeenAt` 是你看到的最新 `availableAt`（raw：`firstSeenAt`），还没有收到任何内容时为 null。
   用 `if (info.LastSeenAt is { } since)` 和
   `SearchAllAsync(new SearchParams { From = since, OrderBy = OrderBy.AvailableAt })` 填补空缺
@@ -289,7 +294,7 @@ using var client = new FinlightClient(new FinlightConfig
 | `QuotaReconnect` | `true` | 等待每月 WebSocket 配额而不是结束 |
 | `QuotaReconnectInterval` | 1 小时 | 配额尝试之间的等待 |
 | `SearchFailedThreshold` | 5 | 连续多少次 `SEARCH_FAILED` 后交给 `OnError` |
-| `DedupeCacheSize` | 1000 | 每个流记住的投递数 |
+| `DedupeCacheSize` | 10000 | 每个流记住的 `EventId` 数；更大的值会降为 10000（并记录警告），0 表示关闭去重 |
 | `MaxMessageBytes` | 32 MiB | 流消息的大小上限（至少 16 MiB） |
 | `ConnectTimeout` | 30 秒 | WebSocket 握手 |
 | `LoggerFactory` | 无（静默） | 你的 `ILoggerFactory` |
@@ -333,7 +338,8 @@ using var client = new FinlightClient(new FinlightConfig { ApiKey = key, LoggerF
 | `new FinlightClient(new FinlightClientOptions { ... }, httpClient)` | `new FinlightClient(new FinlightConfig { ..., HttpClient = httpClient })` |
 | `client.Articles.FetchArticlesAsync(new GetArticlesParams { ... })` | `client.Articles.SearchAsync(new SearchParams { ... })`, `SearchAllAsync(...)` |
 | `Page` / `PageSize` | `Limit` / `Cursor` |
-| `Language` | `Languages = ["en"]` (search); streams keep `Language` |
+| `Language` | `Languages = ["en"]` (search, stream and raw stream) |
+| `ExcludeEmptyContent` (stream) | `HasContent = true` |
 | `IncludeContent`, `IncludeEntities` | `Include = [IncludeBlock.Content, IncludeBlock.Companies, IncludeBlock.Events]` |
 | `Order = SortOrder.Desc` (closed enum) | `Order = SortOrder.Desc` (open value `"desc"`) |
 | `PublishDate`, `CreatedAt`, `RevisedDate` (`DateTimeOffset`) | `PublishedAt`, `FirstSeenAt`, `RevisedAt` (wire string) plus `...Time` |

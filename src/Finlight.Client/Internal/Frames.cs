@@ -18,6 +18,14 @@ internal sealed record DecodedFrame(FrameType Type)
 {
     public string? Event { get; init; }
 
+    public string? EventId { get; init; }
+
+    public string? OccurredAt { get; init; }
+
+    public int? PayloadVersion { get; init; }
+
+    public IReadOnlyList<string>? ChangedFields { get; init; }
+
     public StreamEventKind Kind { get; init; }
 
     public JsonElement Data { get; init; }
@@ -67,8 +75,8 @@ internal static class Frames
             var obj = data.ValueKind == JsonValueKind.Object ? data : default;
             return name switch
             {
-                StreamEventNameValues.ArticleCreated => new DecodedFrame(FrameType.Article) { Event = name, Kind = StreamEventKind.Created, Data = data },
-                StreamEventNameValues.ArticleUpdated => new DecodedFrame(FrameType.Article) { Event = name, Kind = StreamEventKind.Updated, Data = data },
+                StreamEventNameValues.ArticleCreated => ArticleFrame(frame, name, StreamEventKind.Created, data),
+                StreamEventNameValues.ArticleUpdated => ArticleFrame(frame, name, StreamEventKind.Updated, data),
                 StreamEventNameValues.ConnectionAdmitted => Control("admitted", obj, legacy: false),
                 StreamEventNameValues.ConnectionPong => Control("pong", obj, legacy: false),
                 StreamEventNameValues.ConnectionPreempted => Control("preempted", obj, legacy: false),
@@ -124,6 +132,29 @@ internal static class Frames
         }
 
         return new DecodedFrame(FrameType.Ignored) { Ignored = "the frame has neither event nor action" };
+    }
+
+    // The metadata is read fail-soft: a missing key or a value of another type is null, never an error.
+    private static DecodedFrame ArticleFrame(JsonElement frame, string name, StreamEventKind kind, JsonElement data)
+    {
+        var fields = Prop(frame, "changedFields");
+        List<string>? changed = null;
+        if (fields.ValueKind == JsonValueKind.Array && fields.EnumerateArray().All(f => f.ValueKind == JsonValueKind.String))
+        {
+            changed = [.. fields.EnumerateArray().Select(f => f.GetString()!)];
+        }
+
+        var version = Prop(frame, "payloadVersion");
+        return new DecodedFrame(FrameType.Article)
+        {
+            Event = name,
+            Kind = kind,
+            Data = data,
+            EventId = Str(frame, "eventId"),
+            OccurredAt = Str(frame, "occurredAt"),
+            PayloadVersion = version.ValueKind == JsonValueKind.Number && version.TryGetInt32(out var number) ? number : null,
+            ChangedFields = changed,
+        };
     }
 
     private static DecodedFrame Control(string name, JsonElement data, bool legacy) => name switch
