@@ -155,7 +155,7 @@ public sealed class RestRulesTests
         Assert.Equal(expected.Order().ToList(), actual);
         Assert.All(typeof(FinlightClient).Assembly.GetExportedTypes(), t => Assert.Equal("Finlight", t.Namespace));
         Assert.Equal(3, FinlightClient.PayloadVersion);
-        Assert.Equal("2.0.0", FinlightClient.Version);
+        Assert.Equal("2.1.0", FinlightClient.Version);
 
         // Presence checks and parsed times use the names of the table.
         foreach (var name in new[] { "ContentPresent", "SentimentPresent", "CompaniesPresent", "EventsPresent", "PublishedAtTime", "FirstSeenAtTime", "RevisedAtTime", "AvailableAtTime" })
