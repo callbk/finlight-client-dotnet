@@ -11,6 +11,7 @@ public sealed class StreamRulesTests
     private static string Article(string id, string evt = "article.created", string? availableAt = "2026-11-24T00:00:00.000Z", string firstSeenAt = "2026-11-23T00:00:00.000Z")
         => new JsonObject
         {
+            ["eventId"] = $"evt_{id}_{evt}",
             ["event"] = evt,
             ["payloadVersion"] = 3,
             ["data"] = new JsonObject

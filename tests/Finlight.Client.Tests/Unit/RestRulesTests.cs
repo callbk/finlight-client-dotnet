@@ -52,13 +52,13 @@ public sealed class RestRulesTests
             Requests.SearchBody(full).ToJsonString(),
             Requests.StreamSubscribe(new StreamParams
             {
-                Query = "q", Sources = ["a"], ExcludeSources = ["b"], OptInSources = ["c"], Language = "en", Tickers = ["X"], Countries = ["US"],
-                Categories = ["m"], ExcludeEmptyContent = false, IncludeUpdates = false, Include = [IncludeBlock.Content],
+                Query = "q", Sources = ["a"], ExcludeSources = ["b"], OptInSources = ["c"], Languages = ["en"], Tickers = ["X"], Countries = ["US"],
+                Categories = ["m"], HasContent = true, IncludeUpdates = false, Include = [IncludeBlock.Content],
                 SourceTypes = [SourceType.Newswire], ExcludeSourceTypes = [],
             }).ToJsonString(),
             Requests.RawSubscribe(new RawStreamParams
             {
-                Query = "q", Sources = ["a"], ExcludeSources = ["b"], Language = "en", IncludeUpdates = true,
+                Query = "q", Sources = ["a"], ExcludeSources = ["b"], Languages = ["en"], IncludeUpdates = true,
                 SourceTypes = [SourceType.Blog], ExcludeSourceTypes = [SourceType.Aggregator, "wire"],
             }).ToJsonString(),
             Requests.StreamSubscribe(new StreamParams { Query = "q" }).ToJsonString(),
@@ -155,7 +155,7 @@ public sealed class RestRulesTests
         Assert.Equal(expected.Order().ToList(), actual);
         Assert.All(typeof(FinlightClient).Assembly.GetExportedTypes(), t => Assert.Equal("Finlight", t.Namespace));
         Assert.Equal(3, FinlightClient.PayloadVersion);
-        Assert.Equal("2.0.0", FinlightClient.Version);
+        Assert.Equal("2.1.0", FinlightClient.Version);
 
         // Presence checks and parsed times use the names of the table.
         foreach (var name in new[] { "ContentPresent", "SentimentPresent", "CompaniesPresent", "EventsPresent", "PublishedAtTime", "FirstSeenAtTime", "RevisedAtTime", "AvailableAtTime" })
@@ -463,7 +463,7 @@ public sealed class RestRulesTests
         Assert.True(defaults.QuotaReconnect);
         Assert.Equal(TimeSpan.FromHours(1), defaults.QuotaReconnectInterval);
         Assert.Equal(5, defaults.SearchFailedThreshold);
-        Assert.Equal(1000, defaults.DedupeCacheSize);
+        Assert.Equal(10_000, defaults.DedupeCacheSize);
         Assert.Equal(32L * 1024 * 1024, defaults.MaxMessageBytes);
         Assert.Equal(TimeSpan.FromSeconds(30), defaults.ConnectTimeout);
         Assert.DoesNotContain("secret-key", defaults.ToString(), StringComparison.Ordinal);

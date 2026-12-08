@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.1.0 (unreleased)
+
+The stream takes the same filters as search. Only the renamed stream filters break; everything else is additive.
+
+Breaking:
+
+- `StreamParams` and `RawStreamParams`: `Language` (one string) is now `Languages` (a list, `["en"]` by default on the server, several languages are delivered live).
+- `StreamParams` only: `ExcludeEmptyContent` is now `HasContent`. `RawStreamParams` never had `ExcludeEmptyContent` and takes no `HasContent` (raw is delivered before tagging).
+- Why a minor release: since the server update for this release, the v3 stream rejects the old names with `VALIDATION_FAILED` (no aliases), so code with the old names fails at runtime on any SDK version. The typed parameters no longer have the old properties, so the compiler points at them.
+
+Added:
+
+- `StreamParams` takes all 19 filters of `SearchParams` (`Languages`, `HasContent`, `Roles`, `MinRelevance`, `Sectors`, `CompanyCountries`, `Exchanges`, `EventTypes`, `EventDirections`, `MinImportance` are new on the stream), with the same names and types. `RawStreamParams` takes the six raw filters (`Query`, `Sources`, `ExcludeSources`, `SourceTypes`, `ExcludeSourceTypes`, `Languages`). `false`, `0` and empty lists are set values and go out as given; a filter you do not set is not sent.
+- `ClientNonce` on `StreamParams` and `RawStreamParams`: when set, that value goes out on every connection of the stream, reconnects and rotations included. Unset, the SDK makes one per connection, as before. An empty `ClientNonce` (`""`) is rejected locally with `FinlightValidationException`.
+- Frame metadata on `StreamEvent`: `EventId`, `OccurredAt`, `PayloadVersion` and `ChangedFields`, each `null` when the frame does not have it.
+- `FinlightConfig.MaxDedupeCacheSize` (10,000).
+
+Changed:
+
+- Dedupe runs on `eventId` (the same id a webhook delivery carries) instead of a hash of the payload. Each stream has its own cache, kept across reconnects and rotations and never shared with another stream. A frame without an `eventId` is delivered without dedupe.
+- `DedupeCacheSize` defaults to 10,000 (was 1,000). A larger value is lowered to 10,000 and the client logs one warning. `0` turns dedupe off (it used to mean 1).
+- `Languages = []` and `MinRelevance` outside 0 to 1 are now also rejected locally with `FinlightValidationException` on the stream and the raw stream, as search always did.
+- `Errors[].Issue` of a rejected stream subscribe is the `issue` of the server detail; when the detail has none, the constraint texts are joined with `, ` (they were joined with `; `).
+
+Contract: built and tested against the finlight API v3 contract kit 3.1.0-rc.2.
+
 ## 2.0.0
 
 > **Breaking release.** 2.0.0 speaks only the finlight API v3 (REST `/v3`, WebSocket `payloadVersion` 3,

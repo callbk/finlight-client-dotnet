@@ -97,7 +97,7 @@ public readonly struct DateInput : IEquatable<DateInput>
 /// Body of <c>POST /v3/articles/search</c>. Every key is optional; only keys you set are sent (no
 /// defaults are added). Vocabulary values accept any string; the server checks them.
 /// </summary>
-public sealed record SearchParams
+public sealed record SearchParams : IArticleFilters
 {
     /// <summary><c>query</c>: query language, e.g. <c>ticker:NVDA AND eventType:earnings</c>.</summary>
     [JsonPropertyName("query")]
@@ -209,8 +209,12 @@ public sealed record SearchParams
     public IReadOnlyList<IncludeBlock>? Include { get; init; }
 }
 
-/// <summary>Subscribe parameters of the enriched stream (<c>StreamAsync</c>).</summary>
-public sealed record StreamParams
+/// <summary>
+/// Subscribe parameters of the enriched stream (<c>StreamAsync</c>). It takes the same 19 filters as
+/// <see cref="SearchParams"/>, with the same meaning and types. Every key is optional; only keys you set
+/// are sent. <c>false</c>, <c>0</c> and empty lists are set values and go out as given.
+/// </summary>
+public sealed record StreamParams : IArticleFilters
 {
     /// <summary><c>query</c> (WebSocket uses the lenient v2 query grammar).</summary>
     [JsonPropertyName("query")]
@@ -220,13 +224,13 @@ public sealed record StreamParams
     [JsonPropertyName("sources")]
     public IReadOnlyList<string>? Sources { get; init; }
 
-    /// <summary><c>excludeSources</c>.</summary>
-    [JsonPropertyName("excludeSources")]
-    public IReadOnlyList<string>? ExcludeSources { get; init; }
-
     /// <summary><c>optInSources</c>.</summary>
     [JsonPropertyName("optInSources")]
     public IReadOnlyList<string>? OptInSources { get; init; }
+
+    /// <summary><c>excludeSources</c>.</summary>
+    [JsonPropertyName("excludeSources")]
+    public IReadOnlyList<string>? ExcludeSources { get; init; }
 
     /// <summary>
     /// <c>sourceTypes</c>: only articles from sources of these types; unclassified sources never match.
@@ -241,9 +245,9 @@ public sealed record StreamParams
     [JsonPropertyName("excludeSourceTypes")]
     public IReadOnlyList<SourceType>? ExcludeSourceTypes { get; init; }
 
-    /// <summary><c>language</c>: one language; the server default is <c>en</c>.</summary>
-    [JsonPropertyName("language")]
-    public string? Language { get; init; }
+    /// <summary><c>languages</c>: ISO 639-1; must not be empty. The server default is <c>["en"]</c>; several languages are delivered live.</summary>
+    [JsonPropertyName("languages")]
+    public IReadOnlyList<string>? Languages { get; init; }
 
     /// <summary><c>tickers</c>.</summary>
     [JsonPropertyName("tickers")]
@@ -257,9 +261,41 @@ public sealed record StreamParams
     [JsonPropertyName("categories")]
     public IReadOnlyList<string>? Categories { get; init; }
 
-    /// <summary><c>excludeEmptyContent</c>.</summary>
-    [JsonPropertyName("excludeEmptyContent")]
-    public bool? ExcludeEmptyContent { get; init; }
+    /// <summary><c>hasContent</c>: true keeps only articles with content.</summary>
+    [JsonPropertyName("hasContent")]
+    public bool? HasContent { get; init; }
+
+    /// <summary><c>roles</c>, correlated with <see cref="Tickers"/> on the same company.</summary>
+    [JsonPropertyName("roles")]
+    public IReadOnlyList<CompanyRole>? Roles { get; init; }
+
+    /// <summary><c>minRelevance</c>, 0 to 1.</summary>
+    [JsonPropertyName("minRelevance")]
+    public double? MinRelevance { get; init; }
+
+    /// <summary><c>sectors</c> (GICS sector names).</summary>
+    [JsonPropertyName("sectors")]
+    public IReadOnlyList<string>? Sectors { get; init; }
+
+    /// <summary><c>companyCountries</c>: where companies are domiciled.</summary>
+    [JsonPropertyName("companyCountries")]
+    public IReadOnlyList<string>? CompanyCountries { get; init; }
+
+    /// <summary><c>exchanges</c>: primary-listing MICs.</summary>
+    [JsonPropertyName("exchanges")]
+    public IReadOnlyList<string>? Exchanges { get; init; }
+
+    /// <summary><c>eventTypes</c>.</summary>
+    [JsonPropertyName("eventTypes")]
+    public IReadOnlyList<EventType>? EventTypes { get; init; }
+
+    /// <summary><c>eventDirections</c>.</summary>
+    [JsonPropertyName("eventDirections")]
+    public IReadOnlyList<EventDirection>? EventDirections { get; init; }
+
+    /// <summary><c>minImportance</c>.</summary>
+    [JsonPropertyName("minImportance")]
+    public Importance? MinImportance { get; init; }
 
     /// <summary><c>includeUpdates</c>: without it the server never sends <c>article.updated</c>.</summary>
     [JsonPropertyName("includeUpdates")]
@@ -268,10 +304,20 @@ public sealed record StreamParams
     /// <summary><c>include</c>: <c>content</c>, <c>companies</c>, <c>events</c>.</summary>
     [JsonPropertyName("include")]
     public IReadOnlyList<IncludeBlock>? Include { get; init; }
+
+    /// <summary>
+    /// <c>clientNonce</c>: when set (not empty), this exact value goes out on every connection of the stream, reconnects
+    /// and rotations included. Unset, the SDK makes one per connection. It is sent in the subscribe, never in the URL.
+    /// </summary>
+    [JsonPropertyName("clientNonce")]
+    public string? ClientNonce { get; init; }
 }
 
-/// <summary>Subscribe parameters of the raw stream (<c>RawStreamAsync</c>). Raw has no <c>include</c>.</summary>
-public sealed record RawStreamParams
+/// <summary>
+/// Subscribe parameters of the raw stream (<c>RawStreamAsync</c>). Raw is delivered before tagging, so it takes
+/// only six filters (the same names and types as on <see cref="SearchParams"/>) and has no <c>include</c>.
+/// </summary>
+public sealed record RawStreamParams : IRawFilters
 {
     /// <summary><c>query</c>.</summary>
     [JsonPropertyName("query")]
@@ -298,13 +344,17 @@ public sealed record RawStreamParams
     [JsonPropertyName("excludeSourceTypes")]
     public IReadOnlyList<SourceType>? ExcludeSourceTypes { get; init; }
 
-    /// <summary><c>language</c>.</summary>
-    [JsonPropertyName("language")]
-    public string? Language { get; init; }
+    /// <summary><c>languages</c>: ISO 639-1; must not be empty. The server default is <c>["en"]</c>.</summary>
+    [JsonPropertyName("languages")]
+    public IReadOnlyList<string>? Languages { get; init; }
 
     /// <summary><c>includeUpdates</c>.</summary>
     [JsonPropertyName("includeUpdates")]
     public bool? IncludeUpdates { get; init; }
+
+    /// <summary><c>clientNonce</c>: see <see cref="StreamParams.ClientNonce"/>.</summary>
+    [JsonPropertyName("clientNonce")]
+    public string? ClientNonce { get; init; }
 }
 
 /// <summary>Parameters of <c>companies.search</c> (<c>GET /v3/companies?q=…&amp;mic=…</c>).</summary>

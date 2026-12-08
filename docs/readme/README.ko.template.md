@@ -6,6 +6,8 @@
 
 > **Breaking release.** 2.0.0은 finlight API v3만 지원합니다. 1.x용 코드는 그대로 컴파일되지 않습니다.
 > 1.x(API v2)를 계속 사용하려면 `Version="[1.0.0,2.0.0)"`로 고정하세요. [1.x에서 마이그레이션](#1x에서-마이그레이션)을 참고하세요.
+>
+> **2.1.0:** 스트림이 검색과 같은 필터를 받습니다. `StreamParams`와 `RawStreamParams`에서 `Language`는 `Languages`(목록)로, `StreamParams`에서 `ExcludeEmptyContent`는 `HasContent`로 바뀌었습니다. 나머지는 모두 추가 사항입니다. [CHANGELOG](CHANGELOG.md)를 참고하세요.
 
 [finlight](https://finlight.me) 뉴스 API용 .NET 클라이언트입니다. REST로 금융 뉴스, 기업, 소스를 검색·조회하고,
 WebSocket으로 기사를 실시간으로 받고, 웹훅을 검증합니다.
@@ -104,6 +106,9 @@ API의 키 하나에 대응합니다(`OrderBy`는 `orderBy`). 설정한 속성�
   로그에 남을 뿐 스트림을 멈추지 않습니다.
 - 스트림은 25초마다 ping을 보내고, 60초 동안 pong이 없으면 다시 연결하며, 115분 후 새 연결을 엽니다. 재연결할 때마다
   같은 subscribe를 보내고 중복을 버립니다.
+- `StreamParams`는 `SearchParams`와 같은 19개 필터를 같은 이름과 타입으로 받고, `Include`, `IncludeUpdates`, `ClientNonce`가 더해집니다. `RawStreamParams`는 `Query`, `Sources`, `ExcludeSources`, `SourceTypes`, `ExcludeSourceTypes`, `Languages`(와 `IncludeUpdates`, `ClientNonce`)만 받습니다.
+- 스트림 항목마다 프레임 메타데이터 `item.EventId`, `item.OccurredAt`, `item.PayloadVersion`, `item.ChangedFields`가 있습니다. 프레임에 없는 값은 `null`입니다.
+- 중복 제거는 `EventId`로 합니다. 스트림마다 최근 `DedupeCacheSize`개의 id를 기억하고(기본값이자 최대값 10,000, 오래된 것부터 제거, `0`이면 끔) 재연결이나 교체 뒤에 다시 온 항목을 버립니다. 캐시는 스트림마다 따로이며, `EventId`가 없는 프레임은 그대로 전달됩니다.
 - 백필은 하지 않습니다. `ReconnectInfo.LastSeenAt`은 마지막으로 본 `availableAt`(raw: `firstSeenAt`)이며, 아직 받은
   것이 없으면 null입니다. `if (info.LastSeenAt is { } since)`와
   `SearchAllAsync(new SearchParams { From = since, OrderBy = OrderBy.AvailableAt })`
@@ -202,7 +207,7 @@ finlight는 모든 웹훅에 서명합니다. 무엇이든 파싱하기 전에 *
 | `QuotaReconnect` | `true` | 끝내지 않고 월간 WebSocket 쿼터를 기다림 |
 | `QuotaReconnectInterval` | 1시간 | 쿼터 시도 사이의 대기 |
 | `SearchFailedThreshold` | 5 | `OnError`로 넘기기 전 연속 `SEARCH_FAILED` 횟수 |
-| `DedupeCacheSize` | 1000 | 스트림마다 기억하는 전달 수 |
+| `DedupeCacheSize` | 10000 | 스트림마다 기억하는 `EventId` 수. 더 큰 값은 10000으로 낮춰지며(경고 기록) 0이면 중복 제거를 끕니다 |
 | `MaxMessageBytes` | 32 MiB | 스트림 메시지의 크기 상한(최소 16 MiB) |
 | `ConnectTimeout` | 30초 | WebSocket 핸드셰이크 |
 | `LoggerFactory` | 없음(출력 없음) | 직접 만든 `ILoggerFactory` |

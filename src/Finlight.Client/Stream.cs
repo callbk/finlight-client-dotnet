@@ -15,6 +15,21 @@ public sealed record StreamEvent
         RawFrame = rawFrame;
     }
 
+    /// <summary>
+    /// The frame's <c>eventId</c>, the key the stream dedupes on and the same id a webhook delivery carries
+    /// (<see cref="WebhookEvent.EventId"/>). Null when the frame has none.
+    /// </summary>
+    public string? EventId { get; internal init; }
+
+    /// <summary>The frame's <c>occurredAt</c> (ISO 8601 text, as sent); null when the frame has none.</summary>
+    public string? OccurredAt { get; internal init; }
+
+    /// <summary>The frame's <c>payloadVersion</c>; null when the frame has none.</summary>
+    public int? PayloadVersion { get; internal init; }
+
+    /// <summary>The frame's <c>changedFields</c> (on <c>article.updated</c>); null when the frame has none.</summary>
+    public IReadOnlyList<string>? ChangedFields { get; internal init; }
+
     /// <summary><c>created</c>, <c>updated</c>, or <c>other</c> for an event name this SDK does not know.</summary>
     public StreamEventKind Kind { get; }
 

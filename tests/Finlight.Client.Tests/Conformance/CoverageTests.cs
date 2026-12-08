@@ -33,7 +33,7 @@ public sealed class CoverageTests
     {
         var ids = Kit.CaseIds();
         Assert.Equal(Kit.DeclaredTotal(), ids.Count);
-        Assert.Equal(106, ids.Count);
+        Assert.Equal(111, ids.Count);
         var table = CaseTable();
         Assert.Equal(ids.Order(), table.Keys.Order());
     }
@@ -85,6 +85,6 @@ public sealed class CoverageTests
             Assert.True(rel == "MANIFEST" || listed.Contains(rel), $"{rel} is not in MANIFEST");
         }
 
-        Assert.Equal("3.0.0-rc.6", File.ReadAllText(Path.Combine(Kit.Root, "CONTRACT_VERSION")).Trim());
+        Assert.Equal("3.1.0-rc.2", File.ReadAllText(Path.Combine(Kit.Root, "CONTRACT_VERSION")).Trim());
     }
 }

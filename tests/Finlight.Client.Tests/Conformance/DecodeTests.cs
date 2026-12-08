@@ -69,8 +69,8 @@ public sealed class DecodeTests
                 Assert.All(article.Events.Value!, e => Assert.False(e.CompanyIds.IsPresent));
                 break;
             case "D-07":
-                Assert.Equal("1970-01-01T00:00:00.000Z", article.PublishedAt);
-                Assert.Equal(DateTimeOffset.UnixEpoch, article.PublishedAtTime);
+                Assert.Null(article.PublishedAt);
+                Assert.Null(article.PublishedAtTime);
                 Assert.Null(article.Summary);
                 Assert.Null(article.FirstSeenAt);
                 Assert.Null(article.FirstSeenAtTime);

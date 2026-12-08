@@ -258,6 +258,11 @@ internal sealed class SessionRunner
                         Assert.Equal(id, item.Data!.Id);
                     }
 
+                    if (step["eventId"]?.GetValue<string>() is { } eventId)
+                    {
+                        Assert.Equal(eventId, item.EventId);
+                    }
+
                     if (_raw)
                     {
                         Assert.False(item.Data!.ContentPresent);
@@ -274,7 +279,7 @@ internal sealed class SessionRunner
                 {
                     await Wait.ForAsync(() => probe.Duplicates.Count > _duplicates, "a dropped duplicate");
                     var id = probe.Duplicates[_duplicates++];
-                    if (step["id"]?.GetValue<string>() is { } expected)
+                    if (step["eventId"]?.GetValue<string>() is { } expected)
                     {
                         Assert.Equal(expected, id);
                     }

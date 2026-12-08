@@ -4,6 +4,10 @@
 
 > **Breaking release.** Version 2.0.0 speaks only the finlight API v3. Code written for 1.x does not compile
 > unchanged. To stay on 1.x (API v2), pin `Version="[1.0.0,2.0.0)"`. See [Migrating from 1.x](#migrating-from-1x).
+>
+> **2.1.0:** the stream takes the same filters as search. On `StreamParams` and `RawStreamParams`, `Language`
+> is now `Languages` (a list); on `StreamParams`, `ExcludeEmptyContent` is now `HasContent`. Everything else
+> is additive. See the [changelog](CHANGELOG.md).
 
 .NET client for the [finlight](https://finlight.me) news API: search and look up financial news,
 companies and sources over REST, stream articles in real time over WebSocket, and verify webhooks.
@@ -26,7 +30,7 @@ PHP 2.x, Go module `/v2`, .NET 2.x, Java 1.x, Ruby 1.x, Rust 0.2.
 ## Installation
 
 ```bash
-dotnet add package Finlight.Client --version "[2.0.0,3.0.0)"
+dotnet add package Finlight.Client --version "[2.1.0,3.0.0)"
 ```
 
 ## Quick start
@@ -144,7 +148,7 @@ Some keys depend on your plan or on `include`. They have up to three states, kep
 
 ```csharp
 await using var stream = client.StreamAsync(
-    new StreamParams { Query = "ticker:NVDA", Language = "en", Include = [IncludeBlock.Companies, IncludeBlock.Events], IncludeUpdates = true },
+    new StreamParams { Query = "ticker:NVDA", Languages = ["en"], Include = [IncludeBlock.Companies, IncludeBlock.Events], IncludeUpdates = true },
     new StreamOptions { OnReconnect = info => Console.WriteLine($"reconnected {info.Reason} {info.LastSeenAt}") },
     cancellationToken);
 
@@ -155,8 +159,22 @@ await foreach (var item in stream)
 ```
 
 - `item.Kind` is `created`, `updated` or `other` (an event this SDK does not know yet).
+- `StreamParams` takes the same 19 filters as `SearchParams`, with the same names and types
+  (`Languages`, `HasContent`, `Roles`, `MinRelevance`, `EventTypes`, `MinImportance`, ...), plus `Include`,
+  `IncludeUpdates` and `ClientNonce`. Not set means not sent; `false`, `0` and empty lists go out as you set them.
 - `client.RawStreamAsync(new RawStreamParams { ... })` delivers articles before enrichment: no `include`,
-  no content, sentiment, companies or events.
+  no content, sentiment, companies or events. Raw is delivered before tagging, so `RawStreamParams` takes
+  only `Query`, `Sources`, `ExcludeSources`, `SourceTypes`, `ExcludeSourceTypes` and `Languages` (plus
+  `IncludeUpdates` and `ClientNonce`); the enrichment filters do not exist on that type.
+- `ClientNonce`: set it and that exact value goes out on every connection of the stream (reconnects and
+  rotations included). Unset, the SDK makes one per connection.
+- Each stream item carries the frame metadata: `item.EventId`, `item.OccurredAt`, `item.PayloadVersion` and
+  `item.ChangedFields` (on updates). A value the frame does not have is `null`. The `EventId` is the same id
+  a webhook delivery carries.
+- Dedupe runs on `EventId`: every stream remembers the last `DedupeCacheSize` ids (default and maximum
+  10,000, oldest dropped first, `0` turns it off) and drops a replay, for example the initial push after a
+  reconnect or a rotation. The cache lives as long as the stream, is never shared with another stream, and a
+  frame without an `EventId` is delivered as it is. A new `article.updated` has its own id and always arrives.
 - `StreamParams` and `RawStreamParams` take `SourceTypes` and `ExcludeSourceTypes` like search
   (`ExcludeSourceTypes = [SourceType.Blog]`). They are sent only when set. An unknown value ends the stream
   with `ValidationFailedException`.
@@ -304,7 +322,7 @@ using var client = new FinlightClient(new FinlightConfig
 | `QuotaReconnect` | `true` | wait for the monthly WebSocket quota instead of ending |
 | `QuotaReconnectInterval` | 1 h | wait between quota attempts |
 | `SearchFailedThreshold` | 5 | `SEARCH_FAILED` in a row before `OnError` |
-| `DedupeCacheSize` | 1000 | remembered deliveries per stream |
+| `DedupeCacheSize` | 10000 | `EventId`s remembered per stream; larger values are lowered to 10000 (with a warning), 0 turns dedupe off |
 | `MaxMessageBytes` | 32 MiB | size limit of a stream message (at least 16 MiB) |
 | `ConnectTimeout` | 30 s | WebSocket handshake |
 | `LoggerFactory` | none (silent) | your `ILoggerFactory` |
@@ -351,7 +369,8 @@ The full guide is on [docs.finlight.me](https://docs.finlight.me/migration/v2-to
 | `new FinlightClient(new FinlightClientOptions { ... }, httpClient)` | `new FinlightClient(new FinlightConfig { ..., HttpClient = httpClient })` |
 | `client.Articles.FetchArticlesAsync(new GetArticlesParams { ... })` | `client.Articles.SearchAsync(new SearchParams { ... })`, `SearchAllAsync(...)` |
 | `Page` / `PageSize` | `Limit` / `Cursor` |
-| `Language` | `Languages = ["en"]` (search); streams keep `Language` |
+| `Language` | `Languages = ["en"]` (search, stream and raw stream) |
+| `ExcludeEmptyContent` (stream) | `HasContent = true` |
 | `IncludeContent`, `IncludeEntities` | `Include = [IncludeBlock.Content, IncludeBlock.Companies, IncludeBlock.Events]` |
 | `Order = SortOrder.Desc` (closed enum) | `Order = SortOrder.Desc` (open value `"desc"`) |
 | `PublishDate`, `CreatedAt`, `RevisedDate` (`DateTimeOffset`) | `PublishedAt`, `FirstSeenAt`, `RevisedAt` (wire string) plus `...Time` |
