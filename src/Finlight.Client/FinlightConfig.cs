@@ -87,7 +87,7 @@ public sealed record FinlightConfig
 
     /// <summary>
     /// How many <c>eventId</c>s each stream remembers to drop replays (after a reconnect, a rotation or a re-sent initial
-    /// push). Per stream, oldest forgotten first. Default and maximum <see cref="MaxDedupeCacheSize"/>; 0 turns dedupe off.
+    /// push). Per stream, oldest forgotten first. Default and maximum <see cref="MaxDedupeCacheSize"/>; 0 or less turns dedupe off.
     /// </summary>
     public int DedupeCacheSize { get; init; } = MaxDedupeCacheSize;
 

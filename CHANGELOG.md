@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.1.0
+## 2.1.0 (unreleased)
 
 The stream takes the same filters as search. Only the renamed stream filters break; everything else is additive.
 
@@ -13,7 +13,7 @@ Breaking:
 Added:
 
 - `StreamParams` takes all 19 filters of `SearchParams` (`Languages`, `HasContent`, `Roles`, `MinRelevance`, `Sectors`, `CompanyCountries`, `Exchanges`, `EventTypes`, `EventDirections`, `MinImportance` are new on the stream), with the same names and types. `RawStreamParams` takes the six raw filters (`Query`, `Sources`, `ExcludeSources`, `SourceTypes`, `ExcludeSourceTypes`, `Languages`). `false`, `0` and empty lists are set values and go out as given; a filter you do not set is not sent.
-- `ClientNonce` on `StreamParams` and `RawStreamParams`: when set, that value goes out on every connection of the stream, reconnects and rotations included. Unset, the SDK makes one per connection, as before.
+- `ClientNonce` on `StreamParams` and `RawStreamParams`: when set, that value goes out on every connection of the stream, reconnects and rotations included. Unset, the SDK makes one per connection, as before. An empty `ClientNonce` (`""`) is rejected locally with `FinlightValidationException`.
 - Frame metadata on `StreamEvent`: `EventId`, `OccurredAt`, `PayloadVersion` and `ChangedFields`, each `null` when the frame does not have it.
 - `FinlightConfig.MaxDedupeCacheSize` (10,000).
 

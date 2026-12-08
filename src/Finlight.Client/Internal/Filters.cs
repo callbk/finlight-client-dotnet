@@ -48,19 +48,6 @@ internal interface IArticleFilters : IRawFilters
     public Importance? MinImportance { get; }
 }
 
-/// <summary>The wire keys of the filters, in kit order. The one place the lists are written.</summary>
-internal static class FilterKeys
-{
-    public static readonly IReadOnlyList<string> Article =
-    [
-        "query", "sources", "optInSources", "excludeSources", "sourceTypes", "excludeSourceTypes", "languages", "tickers", "countries",
-        "categories", "hasContent", "roles", "minRelevance", "sectors", "companyCountries", "exchanges", "eventTypes", "eventDirections",
-        "minImportance",
-    ];
-
-    public static readonly IReadOnlyList<string> Raw = ["query", "sources", "excludeSources", "sourceTypes", "excludeSourceTypes", "languages"];
-}
-
 /// <summary>
 /// Writes the filters into a request body or subscribe frame, with the local value checks search always had:
 /// languages must not be empty, minRelevance is 0 to 1, lists hold no null. Only keys the user set are written.

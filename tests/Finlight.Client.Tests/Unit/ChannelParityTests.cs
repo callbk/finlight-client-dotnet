@@ -64,11 +64,9 @@ public sealed class ChannelParityTests
     // ---- one filter set ------------------------------------------------------------------
 
     [Fact]
-    public void KeyLists_AreTheContractLists()
+    public void RawKeys_AreASubsetOfTheArticleKeys()
     {
-        Assert.Equal(ArticleKeys, FilterKeys.Article);
-        Assert.Equal(RawKeys, FilterKeys.Raw);
-        Assert.All(FilterKeys.Raw, key => Assert.Contains(key, FilterKeys.Article));
+        Assert.All(RawKeys, key => Assert.Contains(key, ArticleKeys));
     }
 
     [Fact]
